@@ -1,0 +1,4 @@
+# 让 dsh 无界面模式复用桌面版已保存的 DeepSeek API key（~/.dsh/.credentials.yaml）。
+# 只通过 bridge.py 的 --patch 生效，不改动 ~/.dsh 里的任何配置。
+- id: credentials
+  disabled: false

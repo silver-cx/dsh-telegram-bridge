@@ -1,0 +1,111 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 950" width="1200" height="950" font-family="PingFang SC, -apple-system, 'Helvetica Neue', 'Microsoft YaHei', sans-serif">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#2F6FED"/>
+    </marker>
+    <marker id="arrowGray" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#8A8F98"/>
+    </marker>
+  </defs>
+
+  <rect width="1200" height="950" fill="#FAF8F3"/>
+
+  <text x="60" y="38" font-size="20" font-weight="600" fill="#1F2328">Telegram → DeepSeek Harness 视频监控工作流</text>
+
+  <!-- 手机 -->
+  <rect x="60" y="62" width="300" height="118" rx="14" fill="#FFFFFF" stroke="#D8D2C4" stroke-width="1.5"/>
+  <text x="210" y="106" font-size="19" font-weight="600" fill="#1F2328" text-anchor="middle">手机 Telegram</text>
+  <text x="210" y="138" font-size="15" fill="#6B7280" text-anchor="middle">你 ⇄ 自己的机器人</text>
+  <text x="210" y="161" font-size="13" fill="#8A8F98" text-anchor="middle">可授权多人转发</text>
+
+  <!-- Telegram 服务器 -->
+  <rect x="840" y="62" width="300" height="118" rx="14" fill="#FFFFFF" stroke="#D8D2C4" stroke-width="1.5"/>
+  <text x="990" y="106" font-size="19" font-weight="600" fill="#1F2328" text-anchor="middle">Telegram 服务器</text>
+  <text x="990" y="138" font-size="15" fill="#6B7280" text-anchor="middle">保存待取的消息</text>
+  <text x="990" y="161" font-size="13" fill="#8A8F98" text-anchor="middle">Mac 离线时保留约 24 小时</text>
+
+  <!-- 手机 ⇄ 服务器 -->
+  <line x1="372" y1="100" x2="828" y2="100" stroke="#2F6FED" stroke-width="2.2" marker-end="url(#arrow)"/>
+  <text x="600" y="90" font-size="15" fill="#2F6FED" text-anchor="middle" font-weight="600">① 转发视频链接</text>
+  <line x1="828" y1="146" x2="372" y2="146" stroke="#2F6FED" stroke-width="2.2" marker-end="url(#arrow)"/>
+  <text x="600" y="170" font-size="15" fill="#2F6FED" text-anchor="middle" font-weight="600">⑥ 回执：摘要 + 图片</text>
+
+  <!-- Mac 容器 -->
+  <rect x="60" y="262" width="1080" height="656" rx="18" fill="#F3EFE6" stroke="#C9C1AE" stroke-width="1.5" stroke-dasharray="7 5"/>
+  <text x="84" y="298" font-size="19" font-weight="600" fill="#1F2328">你的 Mac</text>
+  <text x="176" y="298" font-size="14" fill="#6B7280">由 launchd 登录自启项托管：开机自动运行 · 崩溃自动重启 · 阻止闲置睡眠</text>
+
+  <!-- 服务器 ⇄ Mac -->
+  <line x1="950" y1="186" x2="950" y2="322" stroke="#2F6FED" stroke-width="2.2" marker-end="url(#arrow)"/>
+  <text x="936" y="222" font-size="15" fill="#2F6FED" text-anchor="end" font-weight="600">② 长轮询取消息</text>
+  <text x="936" y="243" font-size="13" fill="#6B7280" text-anchor="end">Mac 主动去取，不需要公网 IP</text>
+  <line x1="1030" y1="322" x2="1030" y2="186" stroke="#2F6FED" stroke-width="2.2" marker-end="url(#arrow)"/>
+  <text x="1044" y="232" font-size="15" fill="#2F6FED" font-weight="600">⑥ 发回执</text>
+
+  <!-- bridge.py -->
+  <rect x="100" y="328" width="1000" height="150" rx="14" fill="#FFFFFF" stroke="#D8D2C4" stroke-width="1.5"/>
+  <text x="124" y="362" font-size="18" font-weight="600" fill="#1F2328">③ bridge.py 监听脚本</text>
+  <text x="330" y="362" font-size="14" fill="#6B7280">过滤、排队、调用 DSH、发回执</text>
+
+  <rect x="120" y="382" width="300" height="76" rx="10" fill="#EEF4FF" stroke="#C7D9FB"/>
+  <text x="270" y="413" font-size="15" font-weight="600" fill="#1F2328" text-anchor="middle">授权名单</text>
+  <text x="270" y="438" font-size="13.5" fill="#4B5563" text-anchor="middle">只认名单里的聊天</text>
+
+  <rect x="450" y="382" width="300" height="76" rx="10" fill="#EEF4FF" stroke="#C7D9FB"/>
+  <text x="600" y="413" font-size="15" font-weight="600" fill="#1F2328" text-anchor="middle">只取链接</text>
+  <text x="600" y="438" font-size="13.5" fill="#4B5563" text-anchor="middle">白名单站点，其余文字全部丢弃</text>
+
+  <rect x="780" y="382" width="300" height="76" rx="10" fill="#EEF4FF" stroke="#C7D9FB"/>
+  <text x="930" y="413" font-size="15" font-weight="600" fill="#1F2328" text-anchor="middle">排队</text>
+  <text x="930" y="438" font-size="13.5" fill="#4B5563" text-anchor="middle">一次跑一条</text>
+
+  <!-- bridge → DSH -->
+  <line x1="600" y1="484" x2="600" y2="538" stroke="#2F6FED" stroke-width="2.2" marker-end="url(#arrow)"/>
+  <text x="616" y="508" font-size="15" fill="#2F6FED" font-weight="600">④ dsh headless</text>
+  <text x="616" y="528" font-size="13" fill="#6B7280">无界面模式 · 沙箱内运行 · 每条链接一次全新运行</text>
+
+  <!-- DSH -->
+  <rect x="100" y="544" width="1000" height="150" rx="14" fill="#FFFFFF" stroke="#D8D2C4" stroke-width="1.5"/>
+  <text x="124" y="578" font-size="18" font-weight="600" fill="#1F2328">⑤ DeepSeek Harness 执行任务</text>
+  <text x="420" y="578" font-size="14" fill="#6B7280">分类规则和各方向模板都写在 prompt.md 里</text>
+
+  <g font-size="14.5" fill="#1F2328" text-anchor="middle">
+    <rect x="120" y="602" width="168" height="62" rx="10" fill="#FFF4E5" stroke="#F3D9A8"/>
+    <text x="204" y="638">读 prompt.md</text>
+    <rect x="318" y="602" width="168" height="62" rx="10" fill="#FFF4E5" stroke="#F3D9A8"/>
+    <text x="402" y="638">抓取内容</text>
+    <rect x="516" y="602" width="168" height="62" rx="10" fill="#FFF4E5" stroke="#F3D9A8"/>
+    <text x="600" y="630">判断方向</text>
+    <text x="600" y="650" font-size="12.5" fill="#6B7280">AI / 美食 / 未归类</text>
+    <rect x="714" y="602" width="168" height="62" rx="10" fill="#FFF4E5" stroke="#F3D9A8"/>
+    <text x="798" y="638">按模板整理</text>
+    <rect x="912" y="602" width="168" height="62" rx="10" fill="#FFF4E5" stroke="#F3D9A8"/>
+    <text x="996" y="638">写文件</text>
+  </g>
+  <g stroke="#8A8F98" stroke-width="1.8" marker-end="url(#arrowGray)">
+    <line x1="290" y1="633" x2="315" y2="633"/>
+    <line x1="488" y1="633" x2="513" y2="633"/>
+    <line x1="686" y1="633" x2="711" y2="633"/>
+    <line x1="884" y1="633" x2="909" y2="633"/>
+  </g>
+
+  <!-- DSH → 底部 -->
+  <line x1="340" y1="700" x2="340" y2="752" stroke="#8A8F98" stroke-width="1.8" marker-end="url(#arrowGray)"/>
+  <text x="354" y="731" font-size="13" fill="#6B7280">使用</text>
+  <line x1="860" y1="700" x2="860" y2="752" stroke="#8A8F98" stroke-width="1.8" marker-end="url(#arrowGray)"/>
+  <text x="874" y="731" font-size="13" fill="#6B7280">写入</text>
+
+  <!-- .video-tools -->
+  <rect x="100" y="758" width="480" height="136" rx="14" fill="#FFFFFF" stroke="#D8D2C4" stroke-width="1.5"/>
+  <text x="124" y="792" font-size="17" font-weight="600" fill="#1F2328">.video-tools/ 抓取工具</text>
+  <text x="124" y="824" font-size="14" fill="#4B5563">· 带登录态的浏览器（抖音、小红书）</text>
+  <text x="124" y="849" font-size="14" fill="#4B5563">· 下载、抽帧、语音转文字</text>
+  <text x="124" y="874" font-size="13" fill="#8A8F98">首次由 DSH 自己安装，本人扫码登录一次</text>
+
+  <!-- 归档 -->
+  <rect x="620" y="758" width="480" height="136" rx="14" fill="#FFFFFF" stroke="#D8D2C4" stroke-width="1.5"/>
+  <text x="644" y="792" font-size="17" font-weight="600" fill="#1F2328">归档目录</text>
+  <text x="644" y="824" font-size="14" fill="#4B5563">· AI：作者_标题/视频解读.md + 视频、抽帧、逐字稿</text>
+  <text x="644" y="849" font-size="14" fill="#4B5563">· 美食：美食/菜卡/类型/菜名_作者/菜卡.json + 图</text>
+  <text x="644" y="874" font-size="13" fill="#8A8F98">必须放在用户主目录下，不能放桌面、文稿、下载</text>
+</svg>
