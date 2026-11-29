@@ -1,0 +1,7 @@
+# PowerShell 脚本必须保持 CRLF 行尾和 UTF-8 BOM，否则 Windows PowerShell 5.1 会把中文读成乱码
+*.ps1 text eol=crlf
+*.sh text eol=lf
+*.py text eol=lf
+*.md text eol=lf
+*.yml text eol=lf
+*.png binary

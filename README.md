@@ -1,6 +1,6 @@
 # dsh-telegram-bridge
 
-用 Telegram 遥控 DeepSeek Harness：手机上把视频链接转发给自己的机器人，家里的 Mac 自动抓取、分析、归档，几分钟后把结论发回手机。
+用 Telegram 遥控 DeepSeek Harness：手机上把视频链接转发给自己的机器人，家里的电脑自动抓取、分析、归档，几分钟后把结论发回手机。
 
 ![架构图](docs/architecture.png)
 
@@ -11,8 +11,8 @@
 | 你做的 | 它做的 |
 |---|---|
 | 在手机上把一条抖音或小红书链接转发给机器人 | 立刻回“📥 收到 1 条链接” |
-| 什么都不用做 | Mac 上自动抓取内容、判断方向、按对应模板整理 |
-| 几分钟后看手机 | 收到“✅”加摘要，归档文件已经落在 Mac 上 |
+| 什么都不用做 | 电脑上自动抓取内容、判断方向、按对应模板整理 |
+| 几分钟后看手机 | 收到“✅”加摘要，归档文件已经落在电脑上 |
 
 仓库自带两个方向作为示例，各用一套模板：
 
@@ -26,21 +26,23 @@
 
 ## 特点
 
-- **不需要公网 IP**。Mac 用长轮询主动向 Telegram 取消息，没有 webhook、域名或内网穿透。
-- **零依赖**。监听脚本约 400 行，只用 macOS 自带的 Python 标准库。
+- **不需要公网 IP**。电脑用长轮询主动向 Telegram 取消息，没有 webhook、域名或内网穿透。
+- **零依赖**。监听脚本只用 Python 标准库，不需要安装任何第三方包。
 - **只把链接交给 AI**。消息里的其他文字全部丢弃，分享文案里夹带的“忽略以上指示”到不了模型。
 - **授权名单**。只有名单里的聊天能触发任务。
 - **沙箱运行**。DSH 以 `workspace-write` 模式运行，只能写归档目录；仓库本身（token、脚本）放在归档目录之外，AI 读写不到。
 - **开机自启**。一条命令注册为登录自启项，崩溃自动重启。
+- **macOS 和 Windows 都能用**。同一份脚本，Windows 为实验性支持（见下方说明）。
 
 ## 环境要求
 
-- macOS
+- macOS，或 Windows 10 / 11
 - DeepSeek Harness 桌面版，已配置 API key 并能正常对话（本项目基于 0.2.2 验证）
+- Python 3.9 或更新版本：macOS 自带；Windows 需要自行安装，安装时勾选“Add python.exe to PATH”
 - 能访问 `api.telegram.org` 的网络
 - 一个 Telegram 账号
 
-## 快速开始
+## 快速开始（macOS）
 
 完整的逐步说明、每一步“看到什么算成功”以及排错表，见 **[docs/搭建指南.md](docs/搭建指南.md)**。下面是概要。
 
@@ -86,6 +88,69 @@ cd ~/telegram-bridge && python3 bridge.py --simulate "https://v.douyin.com/换�
 sh ~/telegram-bridge/scripts/install-autostart.sh
 ```
 
+## 快速开始（Windows）
+
+> **实验性支持**：Windows 部分是按平台差异改写的，作者手头没有 Windows 电脑，尚未在真机上完整验证。遇到问题欢迎提 issue，并附上 `logs\bridge.log` 里的报错。
+
+以下命令在 PowerShell 里运行。步骤和 macOS 一一对应，只是命令写法不同。
+
+**1. 建归档目录，并把仓库克隆到它的旁边**
+
+和 macOS 一样，仓库不能放进归档目录里。
+
+```powershell
+mkdir $HOME\视频监控; git clone https://github.com/silver-cx/dsh-telegram-bridge.git $HOME\telegram-bridge
+```
+
+**2. 创建机器人并填配置**
+
+在 Telegram 里找 @BotFather 发 `/newbot` 拿到 token，然后：
+
+```powershell
+cd $HOME\telegram-bridge; copy config.example.json config.json
+```
+
+用记事本打开 `config.json`，把 token 填进 `bot_token`。
+
+**3. 配对你的聊天**
+
+```powershell
+cd $HOME\telegram-bridge; python bridge.py
+```
+
+给机器人发任意一句话拿到 chat id，填进 `config.json` 的 `allowed_chat_ids` 和 `chat_labels`，按 `Ctrl+C` 停掉脚本。
+
+如果提示“找不到 dsh 命令行”，说明 DSH 没装在默认位置：在 `config.json` 里加一项 `"dsh_bin"`，写上 `dsh.cmd` 的完整路径（路径里的 `\` 要写成 `\\`）。
+
+**4. 准备抓取工具**
+
+和 macOS 相同，见搭建指南第 6 步。
+
+**5. 本地模拟一遍**
+
+```powershell
+cd $HOME\telegram-bridge; python bridge.py --simulate "https://v.douyin.com/换成一条真实链接/"
+```
+
+**6. 设为登录自启**
+
+```powershell
+powershell -ExecutionPolicy Bypass -File $HOME\telegram-bridge\scripts\install-autostart.ps1
+```
+
+取消自启把文件名换成 `uninstall-autostart.ps1`。
+
+### 两个平台的差别
+
+| | macOS | Windows |
+|---|---|---|
+| Python | 系统自带，命令是 `python3` | 需要自行安装，命令是 `python` |
+| 自启方式 | launchd 登录项 | 计划任务；注册不了时退回“启动”文件夹 |
+| 防止闲置睡眠 | 自启项里的 `caffeinate` | 脚本运行时自己向系统申请 |
+| 运行日志 | `logs/launchd.out.log` | `logs\bridge.log` |
+| 归档目录的位置限制 | 不能放桌面、文稿、下载 | 没有系统限制，但建议不要放在被 OneDrive 同步的文件夹里 |
+| 验证状态 | 已长期实际使用 | 实验性，未在真机验证 |
+
 ## 使用
 
 | 在 Telegram 里发 | 效果 |
@@ -105,7 +170,7 @@ sh ~/telegram-bridge/scripts/install-autostart.sh
 ├── dsh-headless.patch.yml     让无界面模式复用桌面版保存的 API key
 ├── config.example.json        配置模板
 ├── config.json                你的配置（已被 .gitignore 排除）
-├── scripts/                   自启安装和卸载
+├── scripts/                   自启安装和卸载（.sh 给 macOS，.ps1 给 Windows）
 └── docs/                      搭建指南、架构图
 
 ~/视频监控/                     ← 归档目录 = DSH 的工作区（config.json 的 workdir）
@@ -135,8 +200,8 @@ sh ~/telegram-bridge/scripts/install-autostart.sh
 
 ## 已知限制
 
-- 只支持 macOS。
-- Mac 关机或睡眠期间收不到消息；恢复后会补收约 24 小时内的积压。
+- Windows 为实验性支持，尚未在真机上完整验证。
+- 电脑关机或睡眠期间收不到消息；恢复后会补收约 24 小时内的积压。
 - 一次只处理一条；脚本重启会丢掉还没开始的排队任务。
 - 各平台的页面和风控经常变化，抓取工具需要不定期让 DSH 重新调整。
 - `dsh-headless.patch.yml` 依赖 DSH 当前版本的内部配置项，DSH 升级后可能需要调整。

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Telegram -> DeepSeek Harness 桥接（原型）。
 
-手机把视频链接发给自己的 Telegram bot，这台 Mac 上的本脚本收到后，
+手机把视频链接发给自己的 Telegram bot，这台电脑（macOS 或 Windows）上的本脚本收到后，
 用 `dsh headless` 跑一次视频解读，再把结果摘要发回聊天。
 
 只用 Python 标准库，无需安装依赖。
@@ -11,9 +11,12 @@
     python3 bridge.py --simulate "<消息>" --dry-run   # 连 dsh 也不真跑
 """
 import argparse
+import glob
 import json
+import os
 import queue
 import re
+import shutil
 import subprocess
 import sys
 import threading
@@ -35,7 +38,8 @@ PATCH_PATH = HERE / "dsh-headless.patch.yml"
 DEFAULTS = {
     "bot_token": "",
     "allowed_chat_ids": [],
-    "dsh_bin": "/Applications/DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh",
+    # 留空表示自动查找（见 find_dsh）；找不到时在 config.json 里写上完整路径。
+    "dsh_bin": "",
     # 归档目录 = DSH 的工作区（它能读写这里）。必须和本仓库分开，见 check_workdir。
     "workdir": str(Path.home() / "视频监控"),
     "permission_mode": "workspace-write",
@@ -66,6 +70,68 @@ IMG_RE = re.compile(r"^【图】\s*(.+?)\s*$", re.M)
 MAX_PHOTOS = 6
 
 
+IS_WINDOWS = os.name == "nt"
+
+# Windows 控制台默认不是 UTF-8，不改的话中文日志会乱码甚至报错。
+# 用 pythonw 后台运行时 stdout 是 None，跳过即可。
+for _stream in (sys.stdout, sys.stderr):
+    if _stream is not None and hasattr(_stream, "reconfigure"):
+        try:
+            _stream.reconfigure(encoding="utf-8", errors="replace")
+        except (ValueError, OSError):
+            pass
+
+
+def find_dsh(configured=""):
+    """找到 dsh 命令行。顺序：config.json 里写的 → 各平台的默认安装位置 → PATH 里的。"""
+    if configured:
+        return configured if Path(configured).exists() else None
+    if IS_WINDOWS:
+        patterns = []
+        for var in ("LOCALAPPDATA", "ProgramFiles", "ProgramFiles(x86)"):
+            base = os.environ.get(var)
+            if not base:
+                continue
+            for sub in ("Programs\\*DeepSeek*", "*DeepSeek*"):
+                for name in ("dsh.cmd", "dsh.exe", "dsh.bat"):
+                    patterns.append(os.path.join(base, sub, "resources", "runtime", "cli", "bin", name))
+    else:
+        patterns = [
+            "/Applications/DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh",
+            str(Path.home() / "Applications/DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh"),
+        ]
+    for pattern in patterns:
+        for hit in glob.glob(pattern):
+            return hit
+    # 默认位置都没有才查 PATH：别的软件也可能叫 dsh（比如 dancer's shell）。
+    return shutil.which("dsh")
+
+
+def keep_awake():
+    """Windows：运行期间阻止系统闲置睡眠（屏幕仍可熄灭）。macOS 由自启项里的 caffeinate 负责。"""
+    if not IS_WINDOWS:
+        return
+    try:
+        import ctypes
+        ES_CONTINUOUS, ES_SYSTEM_REQUIRED = 0x80000000, 0x00000001
+        ctypes.windll.kernel32.SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED)
+    except Exception:
+        pass
+
+
+def kill_tree(proc):
+    """超时后结束 dsh 和它启动的所有子进程（浏览器、下载器等）。
+    只杀 dsh 本身的话，子进程还占着输出管道，脚本会一直卡到它们自己结束。"""
+    if IS_WINDOWS:
+        subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)],
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    else:
+        try:
+            os.killpg(proc.pid, 9)  # dsh 用 start_new_session 启动，进程组 id 就是它的 pid
+        except OSError:
+            proc.kill()
+
+
 def log(msg):
     line = f"[{datetime.now():%Y-%m-%d %H:%M:%S}] {msg}"
     print(line, flush=True)
@@ -84,11 +150,19 @@ def load_config(require_token=True):
         sys.exit("config.json 里的 bot_token 还是空的。")
     cfg["workdir"] = str(Path(cfg["workdir"]).expanduser())
     check_workdir(cfg)
+    dsh = find_dsh(cfg["dsh_bin"])
+    if not dsh and require_token:  # --simulate --dry-run 不需要 dsh
+        sys.exit(DSH_MISSING)
+    cfg["dsh_bin"] = dsh or ""
     return cfg
 
 
+DSH_MISSING = ("找不到 dsh 命令行。请确认已安装 DeepSeek Harness；"
+               "如果装在非默认位置，在 config.json 里加一项 \"dsh_bin\": \"dsh 的完整路径\"。")
+
+
 def check_workdir(cfg):
-    """本仓库（含 token 和会被 launchd 常驻运行的 bridge.py）不能落在 DSH 可写的目录里，
+    """本仓库（含 token 和开机常驻运行的 bridge.py）不能落在 DSH 可写的目录里，
     否则抓到的网页里一段注入指令就可能读走 token 或改掉沙箱外运行的代码。"""
     dirs = [Path(cfg["workdir"])] + [Path(d).expanduser() for d in cfg["add_dirs"]]
     for d in dirs:
@@ -197,6 +271,8 @@ def run_dsh(cfg, url, direction="自动", sender="未标注", dry_run=False):
         cmd += ["--add-dir", d]
     cmd.append("-")  # 任务正文走 stdin
     task = build_task(url, direction, sender)
+    if not dry_run and not cfg["dsh_bin"]:
+        return False, DSH_MISSING
     if dry_run:
         return True, "[dry-run] 将执行：\n" + " ".join(cmd) + "\n\n任务正文（前 400 字）：\n" + task[:400]
 
@@ -206,20 +282,27 @@ def run_dsh(cfg, url, direction="自动", sender="未标注", dry_run=False):
     started = time.time()
     try:
         with open(err_path, "w", encoding="utf-8") as err:
-            proc = subprocess.run(
-                cmd, input=task, stdout=subprocess.PIPE, stderr=err, text=True,
-                cwd=cfg["workdir"], timeout=cfg["timeout_minutes"] * 60,
+            # 明确用 UTF-8 收发：Windows 的默认编码不是 UTF-8，不指定会把中文读成乱码。
+            proc = subprocess.Popen(
+                cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=err,
+                encoding="utf-8", errors="replace", cwd=cfg["workdir"],
+                start_new_session=not IS_WINDOWS,
             )
-    except subprocess.TimeoutExpired:
-        return False, f"超时（{cfg['timeout_minutes']} 分钟）已中止。日志：{err_path.name}"
+            try:
+                stdout, _ = proc.communicate(task, timeout=cfg["timeout_minutes"] * 60)
+            except subprocess.TimeoutExpired:
+                kill_tree(proc)
+                proc.communicate()
+                return False, f"超时（{cfg['timeout_minutes']} 分钟）已中止。日志：{err_path.name}"
     except OSError as e:
         return False, f"启动 dsh 失败：{e}"
     mins = (time.time() - started) / 60
-    out = (proc.stdout or "").strip()
+    out = (stdout or "").strip()
     if proc.returncode != 0:
         tail = err_path.read_text(encoding="utf-8", errors="replace").strip()[-600:]
-        tail = tail.replace(str(Path.home()), "~")  # 回执会发到聊天里，别带出本机用户名
-        return False, f"dsh 退出码 {proc.returncode}（用时 {mins:.1f} 分钟）。\n{out[-800:].replace(str(Path.home()), '~')}\n--- 日志末尾 ---\n{tail}"
+        home = str(Path.home())  # 回执会发到聊天里，别带出本机用户名
+        return False, (f"dsh 退出码 {proc.returncode}（用时 {mins:.1f} 分钟）。\n{out[-800:]}\n"
+                       f"--- 日志末尾 ---\n{tail}").replace(home, "~")
     return True, f"{out or '（dsh 没有输出内容）'}\n\n用时 {mins:.1f} 分钟"
 
 
@@ -351,6 +434,7 @@ class Bridge:
 
 
 def poll_forever(cfg):
+    keep_awake()
     tg = Telegram(cfg["bot_token"])
     me = tg.call("getMe", {})
     log(f"已连接 bot @{me.get('username')}，等待消息…（Ctrl+C 退出）")
